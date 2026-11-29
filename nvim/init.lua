@@ -254,6 +254,7 @@ vim.cmd([[
 ]])
 
 -- YankRing
+-- After a paste (p/P), <C-p> / <C-n> cycle the pasted text through older / newer yankring entries.
 local yr_sel -- visual selection to replace; nil when the ring was opened from normal mode
 vim.keymap.set("n", "<leader>y", function()
   yr_sel = nil
