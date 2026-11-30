@@ -245,12 +245,27 @@ vim.g.fzf_layout = { window = { width = 0.9, height = 0.6 } }
 -- uses exact substring matching (--exact) instead of loose fuzzy matching, favors matches that
 -- start earliest and are shortest (--tiebreak), and starts pre-filtered with the search term
 -- so the best/exact matches are grouped at the top instead of raw ripgrep file order.
+-- If the first argument contains * or starts with !, it is a file glob for rg --glob
+-- (e.g. :Rg *.lua foo, :Rg !*.md foo); the rest is the pattern. "|| true" hides rg's
+-- "No files were searched" error when the glob matches no files, so fzf shows an empty list.
 vim.cmd([[
-  command! -bang -nargs=* Rg
-    \ call fzf#vim#grep(
-    \   'rg --column --line-number --no-heading --color=always --ignore-case --hidden --glob "!.git" '.shellescape(<q-args>),
-    \   {'options': ['--delimiter', ':', '--nth', '4..', '--exact', '--tiebreak=begin,length', '--cycle','--query', <q-args>]},
-    \   <bang>0)
+  function! RgWithGlob(args, bang) abort
+    let l:words = split(a:args)
+    let l:glob = ''
+    let l:query = a:args
+    if !empty(l:words) && (l:words[0] =~# '\*' || l:words[0] =~# '^!')
+      let l:glob = ' --glob '.shellescape(l:words[0])
+      let l:query = join(l:words[1:])
+    endif
+    let l:cmd = 'rg --column --line-number --no-heading --color=always --ignore-case --hidden --glob "!.git"'.l:glob.' '.shellescape(l:query)
+    if !empty(l:glob)
+      let l:cmd .= ' 2>/dev/null || true'
+    endif
+    call fzf#vim#grep(l:cmd,
+      \ {'options': ['--delimiter', ':', '--nth', '4..', '--exact', '--tiebreak=begin,length', '--cycle','--query', l:query]},
+      \ a:bang)
+  endfunction
+  command! -bang -nargs=* Rg call RgWithGlob(<q-args>, <bang>0)
 ]])
 
 -- YankRing
