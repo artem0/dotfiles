@@ -165,6 +165,48 @@ require("lazy").setup({
    },
  },
  {
+   "MagicDuck/grug-far.nvim",                         -- Find & replace panel for the current file
+   cmd = { "GrugFar", "GrugFarWithin" },
+   config = function()
+     require("grug-far").setup({
+       icons = { enabled = false },  -- Nerd Font icons render as ? boxes in this terminal font
+     })
+     -- Show only Search and Replace inputs: grug-far has no option for this, so drop the other ripgrep
+     -- inputs (Files Filter, Flags, Paths) and report Files Filter and Flags as empty, since the engine expects strings.
+     -- Paths is set to the file the panel was opened from, so search and replace touch only the current file.
+     local rg = require("grug-far.engine.ripgrep")
+     rg.inputs = vim.tbl_filter(function(i) return i.name == "search" or i.name == "replacement" end, rg.inputs)
+     local inputs = require("grug-far.inputs")
+     local get_values = inputs.getValues
+     inputs.getValues = function(context, ...)
+       local values = get_values(context, ...)
+       for _, name in ipairs({ "filesFilter", "flags" }) do values[name] = values[name] or "" end
+       values.paths = values.paths or (context.prevBufName or ""):gsub(" ", "\\ ")  -- grug-far splits paths on unescaped spaces
+       return values
+     end
+     -- :w in the panel applies the replacement. grug-far makes the buffer 'nofile' after FileType fires,
+     -- so switch it to 'acwrite' on the next tick and handle the write ourselves.
+     vim.api.nvim_create_autocmd("FileType", {
+       pattern = "grug-far",
+       callback = function(ev)
+         vim.schedule(function()
+           if not vim.api.nvim_buf_is_valid(ev.buf) then return end
+           vim.bo[ev.buf].buftype = "acwrite"
+           vim.api.nvim_create_autocmd("BufWriteCmd", {
+             buffer = ev.buf,
+             callback = function() require("grug-far").get_instance(ev.buf):replace() end,
+           })
+           -- never mark the panel modified, so :q does not complain about unsaved changes
+           vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI", "BufWritePost" }, {
+             buffer = ev.buf,
+             callback = function() vim.bo[ev.buf].modified = false end,
+           })
+         end)
+       end,
+     })
+   end,
+ },
+ {
    "nvim-treesitter/nvim-treesitter",
    branch = "master",
    build = ":TSUpdate",
@@ -306,6 +348,23 @@ end, { noremap = true, silent = true })
 -- git-blame: <leader>g toggles the inline blame, <leader>o opens the commit in the browser
 vim.keymap.set("n", "<leader>g", ":GitBlameToggle<CR>", opts)
 vim.keymap.set("n", "<leader>o", ":GitBlameOpenCommitURL<CR>", opts)
+
+-- grug-far: <leader>R opens the find & replace panel for the current file, prefilled with the word under cursor / visual selection.
+-- In the panel: type Search / Replacement; :w or <localleader>r replaces all,
+-- <localleader>s syncs edits made in the results list back to the file, q closes.
+local function grug_far_current_file(open)
+  return function()
+    if vim.bo.buftype ~= "" or vim.api.nvim_buf_get_name(0) == "" then
+      vim.notify("grug-far: current buffer is not a file", vim.log.levels.WARN)
+      return
+    end
+    open(require("grug-far"))
+  end
+end
+vim.keymap.set("n", "<leader>R", grug_far_current_file(function(gf)
+  gf.open({ prefills = { search = vim.fn.expand("<cword>") } })
+end), opts)
+vim.keymap.set("x", "<leader>R", grug_far_current_file(function(gf) gf.with_visual_selection() end), opts)
 
 vim.cmd([[colorscheme jb]]) -- kanagawa, tokyonight-moon, tokyonight-storm
 
