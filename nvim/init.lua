@@ -442,6 +442,49 @@ vim.keymap.set('x', '<C-E>', '<End>', opts)
 vim.keymap.set('c', '<C-A>', '<Home>', opts)
 vim.keymap.set('c', '<C-E>', '<End>', opts)
 
+-- Cmd+Shift+Left / Cmd+Shift+Right in Insert mode: select to line start / end (like IntelliJ)
+-- Cmd+Option+Left / Cmd+Option+Right in Insert mode: select previous / next word, press again to extend
+-- In Normal mode the same keys start Visual mode from the char under the cursor (v0 / to line end / vb / ve).
+-- The terminal must send them as <S-Home> / <S-End> / <M-S-Left> / <M-S-Right>. iTerm2 does Cmd+Option on its own;
+-- for Cmd+Shift add Profiles > Keys > Key Bindings > "Send Escape Sequence" [1;2H / [1;2F.
+-- Visual mode is entered via <C-o>, so <Esc>, d, c, y return to Insert mode.
+local function line_chars(from, to) -- characters of the current line between byte columns from..to
+  return vim.fn.split(vim.fn.getline('.'):sub(from, to), [[\zs]])
+end
+local function char_class(ch) -- 0 blank, 1 punctuation, 2 keyword: the word classes of "w" / "b"
+  if ch:match('^%s$') then return 0 end
+  return vim.fn.match(ch, [[\k]]) == 0 and 2 or 1
+end
+local function word_len(chars) -- blanks, then one run of the same class (IntelliJ's next / previous word)
+  local i = 1
+  while chars[i] and char_class(chars[i]) == 0 do i = i + 1 end
+  local class = chars[i] and char_class(chars[i])
+  while chars[i] and char_class(chars[i]) == class do i = i + 1 end
+  return i - 1
+end
+local function select_left(n) -- select n chars before the cursor
+  if n == 0 then return '' end
+  return '<Left><C-o>v' .. (n > 1 and ((n - 1) .. 'h') or '')
+end
+local function select_right(n, start) -- select n chars from the cursor on; start: keys that start Visual mode
+  if n == 0 then return '' end
+  return (start or '<C-o>v') .. (n > 1 and ((n - 1) .. 'l') or '') -- "l", not "$": "v$" would also select the line break
+end
+local function before_cursor() return line_chars(1, vim.fn.col('.') - 1) end
+local function after_cursor() return line_chars(vim.fn.col('.')) end
+local select_opts = { expr = true, noremap = true }
+vim.keymap.set('i', '<S-Home>', function() return select_left(#before_cursor()) end, select_opts)
+vim.keymap.set('i', '<S-End>', function() return select_right(#after_cursor()) end, select_opts)
+vim.keymap.set('i', '<M-S-Left>', function() return select_left(word_len(vim.fn.reverse(before_cursor()))) end, select_opts)
+vim.keymap.set('i', '<M-S-Right>', function() return select_right(word_len(after_cursor())) end, select_opts)
+-- Pressed again while the selection is active: extend it by a word
+vim.keymap.set('x', '<M-S-Left>', 'b', { noremap = true })
+vim.keymap.set('x', '<M-S-Right>', 'e', { noremap = true })
+vim.keymap.set('n', '<S-Home>', 'v0', { noremap = true })
+vim.keymap.set('n', '<S-End>', function() return select_right(#after_cursor(), 'v') end, select_opts)
+vim.keymap.set('n', '<M-S-Left>', 'vb', { noremap = true })
+vim.keymap.set('n', '<M-S-Right>', 've', { noremap = true })
+
 -- nvim-tree: keymaps
 vim.keymap.set("n", "<leader>1", ":NvimTreeToggle<CR>", opts)   -- Toggle nvim-tree display
 vim.keymap.set("n", "<leader>2", function()
