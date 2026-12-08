@@ -682,3 +682,13 @@ for c in ("abcdefghijklmnopqrstuvwxyz"):gmatch(".") do
   vim.keymap.set("n", "'" .. c, "'" .. C)
   vim.keymap.set("n", "`" .. c, "`" .. C)
 end
+
+-- :ClearRegisters empties named, numbered, search, small-delete, unnamed and clipboard registers
+vim.api.nvim_create_user_command('ClearRegisters', function()
+  for r in ('abcdefghijklmnopqrstuvwxyz0123456789/-"*+'):gmatch('.') do
+    vim.fn.setreg(r, '')
+  end
+end, {})
+
+-- :ClearYankRing empties the YankRing history (alias for YankRing's :YRClear)
+vim.api.nvim_create_user_command('ClearYankRing', 'YRClear', {})
