@@ -114,6 +114,7 @@ require("lazy").setup({
      set({"n", "x"}, "<leader><up>", function() mc.lineSkipCursor(-1) end)
      set({"n", "x"}, "<leader><down>", function() mc.lineSkipCursor(1) end)
 
+    -- Shift + left click enters multicursor mode (Shift+Option + click like IntelliJ can't work: iTerm2 keeps Option-clicks for itself)
     -- Add and remove cursors with Shift + left click; Hold Shift + Drag - like double Fn in Intellij
      set("n", "<S-leftmouse>", mc.handleMouse)
      set("n", "<S-leftdrag>", mc.handleMouseDrag)
@@ -372,21 +373,23 @@ vim.opt.ttimeoutlen = 0 -- process ESC sequences immediately so Option+key combo
 
 -- Make possible navigation with Option+Left Arrow and Option+Right Arrow
 -- <Esc>b == Option+Left Arrow; <Esc>f == Option+Right Arrow; https://superuser.com/a/635550
+-- Mapped as <M-b> / <M-f> (nvim reads Esc+b / Esc+f as those), not <Esc>b / <Esc>f: an <Esc>... mapping makes a lone <Esc>
+-- wait for the next key, forever while multicursor is active (it sets 'notimeout')
 -- Normal mode
-vim.keymap.set('n', '<Esc>b', 'b', { noremap = true })
-vim.keymap.set('n', '<Esc>f', 'e', { noremap = true })
+vim.keymap.set('n', '<M-b>', 'b', { noremap = true })
+vim.keymap.set('n', '<M-f>', 'e', { noremap = true })
 -- Insert mode
-vim.keymap.set('i', '<Esc>b', '<C-o>b', { noremap = true })
-vim.keymap.set('i', '<Esc>f', '<C-o>e<C-o>a', { noremap = true })
+vim.keymap.set('i', '<M-b>', '<C-o>b', { noremap = true })
+vim.keymap.set('i', '<M-f>', '<C-o>e<C-o>a', { noremap = true })
 -- Same for Command mode wildmenu: slash-aware word navigation
-vim.keymap.set('c', '<Esc>b', function()
+vim.keymap.set('c', '<M-b>', function()
   local line = vim.fn.getcmdline()
   local pos = vim.fn.getcmdpos() - 1
   while pos >= 1 and line:sub(pos, pos):match('[%s/]') do pos = pos - 1 end
   while pos >= 1 and not line:sub(pos, pos):match('[%s/]') do pos = pos - 1 end
   vim.fn.setcmdline(line, pos + 1)
 end, { noremap = true })
-vim.keymap.set('c', '<Esc>f', function()
+vim.keymap.set('c', '<M-f>', function()
   local line = vim.fn.getcmdline()
   local pos = vim.fn.getcmdpos()
   while pos <= #line and not line:sub(pos, pos):match('[%s/]') do pos = pos + 1 end
@@ -595,7 +598,7 @@ vim.api.nvim_set_keymap('n', '<A-BS>', 'vb"_d', { noremap = true, silent = true 
 vim.api.nvim_set_keymap('n', '<A-d>', 'dw', { noremap = true, silent = true })
 -- The same in Command mode
 vim.api.nvim_set_keymap('c', '<A-BS>', '<C-W>', { noremap = true })
-vim.keymap.set('c', '<Esc>d', function()
+vim.keymap.set('c', '<M-d>', function()
   local line = vim.fn.getcmdline()
   local pos = vim.fn.getcmdpos() - 1  -- 0-indexed cursor position
   local new_pos = pos
