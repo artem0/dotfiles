@@ -607,6 +607,17 @@ vim.keymap.set('c', '<Esc>d', function()
   end
   vim.fn.setcmdline(line:sub(1, pos) .. line:sub(new_pos + 1), pos + 1)
 end, { noremap = true })
+-- The same in Insert mode, by IntelliJ's word rules (see word_len); iTerm2 sends Esc+DEL / Esc+d.
+-- Nothing is put in a register (or the clipboard).
+local function delete_left(n) -- n chars before the cursor; at line start join with the previous line
+  if n == 0 then return '<BS>' end
+  return string.rep('<C-g>U<Left><Del>', n) -- not <BS>: with 'smarttab' it deletes a whole 'shiftwidth' of indent
+end
+local function delete_right(n) -- n chars from the cursor on; at line end join with the next line
+  return n == 0 and '<Del>' or string.rep('<Del>', n)
+end
+vim.keymap.set('i', '<A-BS>', function() return delete_left(word_len(vim.fn.reverse(before_cursor()))) end, select_opts)
+vim.keymap.set('i', '<A-d>', function() return delete_right(word_len(after_cursor())) end, select_opts)
 
 -- Markdown flags any "_" between word chars as markdownError (it looks like
 -- an unmatched italic marker), which renders as a typo-style squiggle on
