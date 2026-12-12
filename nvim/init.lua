@@ -423,6 +423,37 @@ vim.opt.expandtab = true
 -- Search with "/" is case insensitive by default
 vim.opt.ignorecase = true
 
+-- "/" and "?" search from the visible screen: start at the top (bottom for "?") of the window, so the
+-- first match shown is one on screen instead of the next match after the cursor (possibly far away).
+-- Esc, or a search that finds nothing, puts the cursor and view back where they were.
+local function screen_search(key)
+  local view = vim.fn.winsaveview()
+  local start
+  if key == '/' then
+    start = { vim.fn.line('w0'), 0 }
+  else
+    local last = vim.fn.line('w$')
+    start = { last, math.max(#vim.fn.getline(last) - 1, 0) }
+  end
+  vim.api.nvim_win_set_cursor(0, start)
+  vim.fn.winrestview({ topline = view.topline, leftcol = view.leftcol })
+  vim.api.nvim_create_autocmd('CmdlineLeave', {
+    once = true,
+    callback = function()
+      local aborted = vim.v.event.abort
+      vim.schedule(function()
+        local cur = vim.api.nvim_win_get_cursor(0)
+        if aborted or (cur[1] == start[1] and cur[2] == start[2]) then
+          vim.fn.winrestview(view)
+        end
+      end)
+    end,
+  })
+  vim.api.nvim_feedkeys((vim.v.count > 0 and vim.v.count or '') .. key, 'ni', false)
+end
+vim.keymap.set('n', '/', function() screen_search('/') end)
+vim.keymap.set('n', '?', function() screen_search('?') end)
+
 -- Clear search highlighting after pressing Enter
 vim.api.nvim_set_keymap('n', '<CR>', ':nohlsearch<CR>', { noremap = true, silent = true })
 
