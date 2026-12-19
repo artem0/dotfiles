@@ -12,6 +12,9 @@ fi
 
 source $ZSH/oh-my-zsh.sh
 
+# af-magic theme: drop the user@host context from the right prompt (keep exit code and virtualenv)
+RPS1=${RPS1% *%n@%m*}
+
 # source if a file exists
 include () {[[ -f "$1" ]] && source "$1"}
 #include ~/.nix-profile/etc/profile.d/nix.sh
@@ -64,3 +67,4 @@ export PATH="$HOME/.local/bin:$PATH"
 
 # Bun
 export PATH="$HOME/.bun/bin:$PATH"
+
