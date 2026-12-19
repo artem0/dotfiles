@@ -514,6 +514,9 @@ vim.keymap.set('i', '<M-S-Right>', function() return select_right(word_len(after
 -- Pressed again while the selection is active: extend it by a word
 vim.keymap.set('x', '<M-S-Left>', 'b', { noremap = true })
 vim.keymap.set('x', '<M-S-Right>', 'e', { noremap = true })
+-- Backspace deletes the selection (by default it only moves left); nothing is put in a register (or the clipboard).
+-- A selection started from Insert mode returns to it.
+vim.keymap.set('x', '<BS>', '"_d', { noremap = true })
 vim.keymap.set('n', '<S-Home>', 'v0', { noremap = true })
 vim.keymap.set('n', '<S-End>', function() return select_right(#after_cursor(), 'v') end, select_opts)
 vim.keymap.set('n', '<M-S-Left>', 'vb', { noremap = true })
